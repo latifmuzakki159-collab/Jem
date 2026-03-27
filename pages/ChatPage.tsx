@@ -44,6 +44,7 @@ const ChatPage: React.FC<Props> = ({ settings }) => {
   const [isLorebookOpen, setIsLorebookOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editContent, setEditContent] = useState('');
+  const [lastSync, setLastSync] = useState<number | null>(null);
 
   // Confirmation Modals State
   const [confirmAction, setConfirmAction] = useState<{
@@ -106,14 +107,20 @@ const ChatPage: React.FC<Props> = ({ settings }) => {
 
   // Sync State to Bridge (SillyTavern-like Context Sync)
   useEffect(() => {
-    if (view === 'chat' && character && settings.bridgeEnabled) {
+    if (character && settings.bridgeEnabled) {
         const syncState = async () => {
             try {
-                await fetch(`/api/openclaw/sync-state`, {
+                const res = await fetch(`/api/openclaw/sync-state`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         session_id: settings.bridgeSessionId,
+                        settings: {
+                            model: settings.model,
+                            systemPrompt: settings.systemPrompt,
+                            temperature: settings.temperature,
+                            userName: settings.userName
+                        },
                         character: {
                             name: character.name,
                             description: character.description,
@@ -124,20 +131,25 @@ const ChatPage: React.FC<Props> = ({ settings }) => {
                         },
                         messages: messages.map(m => ({
                             role: m.role,
-                            content: m.candidates?.[m.currentIndex || 0] || m.content
-                        }))
+                            content: m.candidates?.[m.currentIndex || 0] || m.content,
+                            timestamp: m.timestamp
+                        })),
+                        view: view
                     })
                 });
+                if (res.ok) {
+                    setLastSync(Date.now());
+                }
             } catch (e) {
                 // Ignore sync errors to prevent console spam
             }
         };
         
         // Debounce sync to avoid spamming the server on rapid changes
-        const timeoutId = setTimeout(syncState, 1500);
+        const timeoutId = setTimeout(syncState, 1000);
         return () => clearTimeout(timeoutId);
     }
-  }, [messages, view, character, settings.bridgeEnabled, settings.bridgeSessionId]);
+  }, [messages, view, character, settings.bridgeEnabled, settings.bridgeSessionId, settings.model, settings.systemPrompt, settings.temperature, settings.userName]);
 
   // Scroll to bottom on new message (only if not editing/swiping history)
   useEffect(() => {
@@ -792,6 +804,7 @@ const ChatPage: React.FC<Props> = ({ settings }) => {
           onInjectDirection={(direction) => handleSendMessage('', direction, true)}
           onInjectUserMessage={(message) => handleSendMessage(message, '', true)}
           lastCharacterMessage={messages.length > 0 && messages[messages.length - 1].role === 'model' ? messages[messages.length - 1] : null}
+          lastSync={lastSync}
       />
 
       {/* CONFIRMATION MODAL */}

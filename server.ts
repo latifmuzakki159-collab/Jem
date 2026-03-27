@@ -23,8 +23,11 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ type: ['application/json', 'text/plain', '*/*'] }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ 
+  type: ['application/json', 'text/plain', '*/*'],
+  limit: '50mb' 
+}));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Endpoint to view logs
 app.get("/api/openclaw/logs", (req, res) => {
@@ -215,14 +218,19 @@ let latestNotification: any = null;
 
 // React App syncs state here
 app.post("/api/openclaw/sync-state", (req, res) => {
-  latestState = req.body;
-  res.json({ success: true });
+  latestState = {
+    ...req.body,
+    server_timestamp: Date.now()
+  };
+  // addLog(`[SYNC] State updated for session: ${req.body.session_id || 'unknown'}`);
+  res.json({ success: true, timestamp: latestState.server_timestamp });
 });
 
 // Termux can get the latest state here
 app.all("/api/openclaw/state", (req, res) => {
-  console.log(`[STATE] Received request for state. State size: ${JSON.stringify(latestState || {}).length} bytes`);
-  res.json(latestState || {});
+  const stateSize = JSON.stringify(latestState || {}).length;
+  // addLog(`[STATE] Request from ${req.ip}. Size: ${stateSize} bytes`);
+  res.json(latestState || { status: "empty", message: "No state synced yet. Open the web app and enable bridge." });
 });
 
 // React App notifies when character replies

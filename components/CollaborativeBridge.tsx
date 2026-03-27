@@ -8,9 +8,10 @@ interface Props {
   onInjectDirection: (direction: string) => void;
   onInjectUserMessage: (message: string) => void;
   lastCharacterMessage: Message | null;
+  lastSync: number | null;
 }
 
-const CollaborativeBridge: React.FC<Props> = ({ settings, character, messages, onInjectDirection, onInjectUserMessage, lastCharacterMessage }) => {
+const CollaborativeBridge: React.FC<Props> = ({ settings, character, messages, onInjectDirection, onInjectUserMessage, lastCharacterMessage, lastSync }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [command, setCommand] = useState('');
   const [status, setStatus] = useState<'idle' | 'polling' | 'received'>('idle');
@@ -203,7 +204,15 @@ const CollaborativeBridge: React.FC<Props> = ({ settings, character, messages, o
           
           {settings.bridgeEnabled && (
             <div className="px-4 py-2 bg-gray-900 border-t border-gray-800 flex items-center justify-between text-[10px]">
-              <span className="text-gray-500 uppercase tracking-tighter">Bridge Active</span>
+              <div className="flex items-center gap-2">
+                <span className="text-gray-500 uppercase tracking-tighter">Bridge Active</span>
+                {lastSync && (
+                  <span className="text-green-500 flex items-center gap-1">
+                    <i className="fas fa-sync-alt text-[8px] animate-spin-slow"></i>
+                    Synced {new Date(lastSync).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </span>
+                )}
+              </div>
               <span className="text-purple-400 font-mono">{settings.bridgeSessionId.substring(0, 12)}...</span>
             </div>
           )}
